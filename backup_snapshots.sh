@@ -5,10 +5,18 @@ STAMP=$(date +%Y%m%d_%H%M)
 DEST=~/Library/Mobile\ Documents/com~apple~CloudDocs/ed-transfer-snapshots
 LOG=snapshots/backup.log
 mkdir -p "$DEST" snapshots_server
-if rsync -az -e "ssh -o BatchMode=yes -o ConnectTimeout=20" edc:/opt/ed-collector/snapshots/ snapshots_server/; then
-  echo "$STAMP server pull ok" >> $LOG
+pulled=0
+for try in 1 2 3 4 5; do
+  if rsync -az -e "ssh -o BatchMode=yes -o ConnectTimeout=20" edc:/opt/ed-collector/snapshots/ snapshots_server/; then
+    pulled=1
+    break
+  fi
+  (( try < 5 )) && sleep 60
+done
+if (( pulled )); then
+  echo "$STAMP server pull ok (try $try)" >> $LOG
 else
-  echo "$STAMP server pull FAILED" >> $LOG
+  echo "$STAMP server pull FAILED (5 tries)" >> $LOG
 fi
 fail=0
 for f in snapshots/*.csv(N); do gzip -c "$f" > "$DEST/$(basename "$f").gz" || fail=$((fail+1)); done
